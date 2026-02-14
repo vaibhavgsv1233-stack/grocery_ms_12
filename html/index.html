@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Grocery Track</title>
+
+<style>
+:root {
+  --bg:#f4f7fb; --card:#fff; --text:#000; --primary:#4f46e5;
+}
+.dark {
+  --bg:#0f172a; --card:#1e293b; --text:#fff; --primary:#6366f1;
+}
+body {
+  margin:0; font-family:Arial; background:var(--bg); color:var(--text);
+}
+.app { max-width:430px; margin:auto; padding:15px; }
+
+.logo{text-align:center}
+.logo img{height:65px}
+
+.header{display:flex;justify-content:space-between;align-items:center}
+.toggle{cursor:pointer;padding:6px 14px;border-radius:20px;background:var(--card)}
+
+.total{
+  background:var(--primary);color:#fff;padding:15px;border-radius:14px;
+  margin:15px 0;font-size:24px;font-weight:bold
+}
+
+input,select{
+  width:100%;padding:10px;border-radius:999px;border:none;
+  background:#f1f5f9;text-align:center;margin-top:6px
+}
+.dark input,.dark select{background:#334155;color:#fff}
+
+.categories{display:flex;gap:6px;overflow-x:auto;margin:10px 0}
+.categories button{
+  padding:6px 14px;border-radius:999px;border:none;background:var(--card)
+}
+.categories .active{background:var(--primary);color:#fff}
+
+.items{
+  display:flex;gap:14px;overflow-x:auto;padding-bottom:10px
+}
+.card{
+  min-width:170px;background:var(--card);padding:14px;border-radius:18px;
+  box-shadow:0 8px 20px rgba(0,0,0,.06)
+}
+.card button{
+  margin-top:10px;width:100%;padding:12px;border-radius:999px;
+  border:none;background:linear-gradient(135deg,#5b5af1,#4f46e5);
+  color:#fff;font-weight:600;cursor:pointer
+}
+
+.cart{margin-top:20px}
+.cart-item{
+  background:var(--card);padding:10px;border-radius:10px;
+  display:flex;justify-content:space-between;margin-bottom:6px
+}
+
+/* ADD ITEM BUTTON */
+.add-item-btn{
+  margin-top:20px;
+  width:100%;
+  padding:12px;
+  border-radius:999px;
+  border:none;
+  background:#22c55e;
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+/* ADD / EDIT PANEL */
+.manage{
+  margin-top:15px;
+  background:var(--card);
+  padding:14px;
+  border-radius:16px;
+  display:none;
+}
+.manage h3{text-align:center;margin-top:0}
+.manage button{
+  margin-top:8px;width:100%;padding:10px;border-radius:999px;
+  border:none;background:var(--primary);color:#fff;font-weight:bold
+}
+
+.manage .cancel{
+  background:#ef4444;
+}
+
+footer{text-align:center;margin:20px 0;font-size:13px;font-weight:bold}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="logo">
+  <img src="download.jpg" alt="VIT-AP">
+</div>
+
+<div class="header">
+  <h2>🛒 Grocery Track</h2>
+  <div class="toggle" onclick="toggleTheme()">🌙 / ☀️</div>
+</div>
+
+<div class="total">₹ <span id="total">0</span></div>
+
+<input id="search" placeholder="Search items..." oninput="renderItems()">
+
+<div class="categories" id="categories"></div>
+<div class="items" id="items"></div>
+
+<div class="cart" id="cart"></div>
+
+<!-- ADD ITEM BUTTON -->
+<button class="add-item-btn" onclick="openForm()">➕ Add Item</button>
+
+<!-- ADD / EDIT SECTION -->
+<div class="manage" id="manage">
+  <h3 id="formTitle">Add Item</h3>
+  <input id="iname" placeholder="Item name">
+  <input id="iprice" type="number" placeholder="Price">
+  <select id="icat">
+    <option>Grains</option><option>Dairy</option><option>Vegetables</option>
+    <option>Fruits</option><option>Snacks</option>
+    <option>Beverages</option><option>Pantry</option>
+  </select>
+  <button onclick="saveItem()">Save</button>
+  <button class="cancel" onclick="closeForm()">Cancel</button>
+</div>
+
+<footer>
+Built by G Sai Vaibhav • VIT-AP • Grocery Management System • 2026
+</footer>
+
+</div>
+
+<script>
+let items = JSON.parse(localStorage.getItem("items")) || [
+ {n:"Rice",p:60,c:"Grains"},{n:"Milk",p:50,c:"Dairy"},
+ {n:"Tomato",p:30,c:"Vegetables"},{n:"Apple",p:150,c:"Fruits"},
+ {n:"Biscuits",p:30,c:"Snacks"},{n:"Oil",p:150,c:"Pantry"}
+];
+
+let cart = JSON.parse(localStorage.getItem("cart")||"[]");
+let activeCategory="All";
+let editIndex=null;
+
+const categories=()=>["All",...new Set(items.map(i=>i.c))];
+
+function toggleTheme(){
+ document.body.classList.toggle("dark");
+ localStorage.setItem("theme",document.body.classList.contains("dark"));
+}
+if(localStorage.getItem("theme")==="true")document.body.classList.add("dark");
+
+function openForm(edit=false){
+ document.getElementById("manage").style.display="block";
+ document.getElementById("formTitle").innerText=edit?"Edit Item":"Add Item";
+}
+
+function closeForm(){
+ document.getElementById("manage").style.display="none";
+ editIndex=null;
+ document.getElementById("iname").value="";
+ document.getElementById("iprice").value="";
+}
+
+function renderCategories(){
+ const el=document.getElementById("categories");
+ el.innerHTML="";
+ categories().forEach(c=>{
+  const b=document.createElement("button");
+  b.textContent=c;
+  if(c===activeCategory)b.classList.add("active");
+  b.onclick=()=>{activeCategory=c;renderItems()};
+  el.appendChild(b);
+ });
+}
+
+function renderItems(){
+ renderCategories();
+ const list=document.getElementById("items");
+ list.innerHTML="";
+ const q=document.getElementById("search").value.toLowerCase();
+ items.filter(i=>(activeCategory==="All"||i.c===activeCategory)&&i.n.toLowerCase().includes(q))
+ .forEach((i,idx)=>{
+  const d=document.createElement("div");
+  d.className="card";
+  d.innerHTML=`
+   <h4>${i.n}</h4>₹${i.p}
+   <input type="number" id="q${i.n}" placeholder="Qty">
+   <button onclick="add('${i.n}',${i.p})">➕ Add</button>
+   <button onclick="editItem(${idx})">✏️ Edit</button>`;
+  list.appendChild(d);
+ });
+ renderCart();
+}
+
+function add(n,p){
+ const q=document.getElementById("q"+n).value;
+ if(!q)return;
+ cart.push({n,p,q});
+ localStorage.setItem("cart",JSON.stringify(cart));
+ renderCart();
+}
+
+function renderCart(){
+ const c=document.getElementById("cart");
+ const t=document.getElementById("total");
+ c.innerHTML="<h3>Cart</h3>";
+ let total=0;
+ cart.forEach((i,idx)=>{
+  total+=i.p*i.q;
+  c.innerHTML+=`
+   <div class="cart-item">
+    ${i.n} x ${i.q}
+    <button onclick="removeCart(${idx})">❌</button>
+   </div>`;
+ });
+ t.textContent=total;
+}
+
+function removeCart(i){
+ cart.splice(i,1);
+ localStorage.setItem("cart",JSON.stringify(cart));
+ renderCart();
+}
+
+function saveItem(){
+ const n=document.getElementById("iname").value;
+ const p=document.getElementById("iprice").value;
+ const c=document.getElementById("icat").value;
+ if(!n||!p)return;
+ if(editIndex!==null) items[editIndex]={n,p,c};
+ else items.push({n,p,c});
+ localStorage.setItem("items",JSON.stringify(items));
+ closeForm();
+ renderItems();
+}
+
+function editItem(i){
+ editIndex=i;
+ document.getElementById("iname").value=items[i].n;
+ document.getElementById("iprice").value=items[i].p;
+ document.getElementById("icat").value=items[i].c;
+ openForm(true);
+}
+
+renderItems();
+</script>
+
+</body>
+</html>
